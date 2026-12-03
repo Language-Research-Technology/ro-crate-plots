@@ -16,3 +16,6 @@ tile_cache
 
 # Local experiments not meant for publishing
 dev_experiments/
+
+# Data
+data/
