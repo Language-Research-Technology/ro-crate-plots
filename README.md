@@ -67,7 +67,7 @@ The overall workflow at this stage:
         Datasets can still be specified outside of the spec as described above.
     + `config` -- Vega embedding options for this specific plot, will take 
         priority over `globalConfig`
-    + `cardsSpan` -- How many columns should the plot take in the rendered
+    + `plotCardSpan` -- How many columns should the plot take in the rendered
         HTML; can be 1, 2 or 3.
 
 ## Example plots

@@ -90,7 +90,7 @@
     <!-- Automatically choose card class and its span based on the template input -->
     <div class="grid-container">
         {% for plot in plots.plotList %}
-        <div class="card{% if plot.span and plot.span > 1 %} span-{{ plot.span }}{% endif %}">
+        <div class="card{% if plot.plotCardSpan and plot.plotCardSpan > 1 %} span-{{ plot.plotCardSpan }}{% endif %}">
             <h3>{{ plot.title }}</h3>
             <div id="vis-{{ loop.index }}" class="plot-container"></div>
         </div>
@@ -156,7 +156,7 @@
                     if (plotDatasets[spec.data.name]) {
                         spec.data.values = plotDatasets[spec.data.name];
                     } else {
-                        console.warn(`Plot ${index+1}: dataset named ${datasetName} is not found`);
+                        console.warn(`Plot ${index+1}: dataset named ${spec.data.name} is not found`);
                     };
                 };
             };
