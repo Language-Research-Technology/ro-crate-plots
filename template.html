@@ -144,7 +144,7 @@
                     specContainsData = true;
                 }
             } else if (spec["$schema"].includes('vega')) {
-                if (!spec.data === undefined || Object.keys(spec.data)?.length > 0) {
+                if (spec.data !== undefined || Object.keys(spec.data)?.length > 0) {
                     specContainsData = true;
                 }
             }
