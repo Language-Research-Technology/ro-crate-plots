@@ -13,3 +13,6 @@ examples/example_dashboard.html
 
 # Map tiles cache for map plots
 tile_cache
+
+# Local experiments not meant for publishing
+dev_experiments/
