@@ -1,6 +1,6 @@
 import { strict as assert } from "assert";
 import * as vegaLite from "vega-lite";
-import { barPlotCount } from "../lib/plots.js";
+import { barPlotCount, makeColorSpec } from "../lib/plots.js";
 
 const rows = [
   { dataset: "A", gender: "female" },
@@ -21,5 +21,34 @@ describe("barPlotCount", () => {
 
     // Throws if the spec is not valid Vega-Lite.
     assert.doesNotThrow(() => vegaLite.compile(spec));
+  });
+
+  it("applies an object palette to the color scale of the data layer", () => {
+    const palette = { female: "#ff69b4", male: "steelblue" };
+    const spec = barPlotCount({ data: rows, xVar: "dataset", colorVar: "gender", palette });
+
+    const dataLayer = spec.layer.find((layer) => layer.description === "_data_layer");
+    assert.deepEqual(dataLayer.encoding.color.scale, {
+      domain: ["female", "male"],
+      range: ["#ff69b4", "steelblue"],
+    });
+    assert.doesNotThrow(() => vegaLite.compile(spec));
+  });
+});
+
+describe("makeColorSpec", () => {
+  it("turns a palette name into a scheme", () => {
+    assert.deepEqual(makeColorSpec("tableau10"), { scheme: "tableau10" });
+  });
+
+  it("turns a list of colors into a range", () => {
+    assert.deepEqual(makeColorSpec(["red", "blue"]), { range: ["red", "blue"] });
+  });
+
+  it("turns a value-to-color object into a matching domain and range", () => {
+    assert.deepEqual(
+      makeColorSpec({ female: "#ff69b4", male: "steelblue" }),
+      { domain: ["female", "male"], range: ["#ff69b4", "steelblue"] },
+    );
   });
 });
