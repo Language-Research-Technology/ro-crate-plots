@@ -91,7 +91,7 @@
     <div class="grid-container">
         {% for plot in plots.plotList %}
         <div class="card{% if plot.plotCardSpan and plot.plotCardSpan > 1 %} span-{{ plot.plotCardSpan }}{% endif %}">
-            <h3>{{ plot.title }}</h3>
+           {% if plot.title !== undefined and plot.title !== "" %} <h3>{{ plot.title }}</h3>{% endif %}
             <div id="vis-{{ loop.index }}" class="plot-container"></div>
         </div>
         {% endfor %}
