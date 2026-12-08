@@ -129,3 +129,24 @@ describe("stackBars message", () => {
     assert.equal(encoding.xOffset, undefined);
   });
 });
+
+describe("histogramPlot", () => {
+  const years = [{ year: "1815" }, { year: "1990" }];
+
+  it("throws when xType isn't quantitative or temporal", () => {
+    assert.throws(() => histogramPlot({ data: years, xVar: "year" }),
+                  /histogramPlot needs 'xType' "quantitative" or "temporal".*\(got undefined\)/);
+    assert.throws(() => histogramPlot({ data: years, xVar: "year", xType: "nominal" }),
+                  /\(got "nominal"\)/);
+  });
+
+  it("throws for dates without xTimeUnit", () => {
+    assert.throws(() => histogramPlot({ data: years, xVar: "year", xType: "temporal" }),
+                  /histogramPlot needs 'xTimeUnit'/);
+  });
+
+  it("builds histograms of numbers and of dates", () => {
+    assert.ok(histogramPlot({ data: years, xVar: "year", xType: "quantitative" }));
+    assert.ok(histogramPlot({ data: years, xVar: "year", xType: "temporal", xTimeUnit: "year" }));
+  });
+});

@@ -143,6 +143,12 @@ describe("buildSpecs", () => {
       assert.equal(result.error, "map plots are not supported yet");
     });
 
+    it("turns an error thrown by a builder into the plot's error", () => {
+      const [result] = build(onePlot(makeSpec("histogramPlot", { xVar: "year" })));
+      assert.equal(result.spec, null);
+      assert.match(result.error, /histogramPlot needs 'xType'/);
+    });
+
     it("reports an unknown builder, listing the available ones", () => {
       const [result] = build(onePlot(makeSpec("pieChart", {})));
       assert.match(result.error, /unknown plot function "pieChart" \(available: .*barPlotCount/);
