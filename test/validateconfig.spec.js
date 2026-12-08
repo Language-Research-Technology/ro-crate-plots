@@ -1,5 +1,5 @@
 import { strict as assert } from "assert";
-import { plotLabel, validatePlotsConfig } from "../lib/validateconfig.js";
+import { hasCustomSpec, plotLabel, validatePlotsConfig } from "../lib/validateconfig.js";
 
 // A fresh valid config for each test, so tests can modify it freely.
 function validConfig() {
@@ -271,5 +271,16 @@ describe("plotLabel", () => {
   it("copes with entries that are not valid plots", () => {
     assert.equal(plotLabel(null, 1), "Plot 2");
     assert.equal(plotLabel({ id: "" }, 1), "Plot 2");
+  });
+});
+
+describe("hasCustomSpec", () => {
+  it("is true for a non-empty customSpec", () => {
+    assert.equal(hasCustomSpec({ customSpec: { mark: "bar" } }), true);
+  });
+
+  it("is false for an empty or missing customSpec", () => {
+    assert.equal(hasCustomSpec({ customSpec: {} }), false);
+    assert.equal(hasCustomSpec({ makeSpec: { plotFunction: "barPlotCount", args: {} } }), false);
   });
 });
