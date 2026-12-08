@@ -94,3 +94,38 @@ describe("column names with dots or brackets", () => {
     assert.match(await renderSvg(specs[0]), />Ada<.*>Lin</s);
   });
 });
+
+describe("stackBars message", () => {
+  // Runs fn while recording what is printed with console.info.
+  function infoMessages(fn) {
+    const original = console.info;
+    const messages = [];
+    console.info = (message) => messages.push(message);
+    try {
+      fn();
+    } finally {
+      console.info = original;
+    }
+    return messages;
+  }
+
+  it("isn't printed when stackBars wasn't given", () => {
+    for (const builder of [barPlotCount, barPlotPercent]) {
+      assert.deepEqual(infoMessages(() => builder({ data: rows, xVar: "dataset" })), []);
+    }
+  });
+
+  it("says stackBars is ignored when it was given without colorVar", () => {
+    for (const builder of [barPlotCount, barPlotPercent]) {
+      const messages = infoMessages(
+        () => builder({ data: rows, xVar: "dataset", stackBars: "stack" }));
+      assert.match(messages[0], /ignoring stackBars as colorVar is not specified/);
+    }
+  });
+
+  it("still stacks by default", () => {
+    const spec = barPlotCount({ data: rows, xVar: "dataset", colorVar: "gender" });
+    const encoding = spec.layer.find((layer) => layer.description === "_data_layer").encoding;
+    assert.equal(encoding.xOffset, undefined);
+  });
+});
