@@ -1,6 +1,9 @@
 import { strict as assert } from "assert";
+import * as vega from "vega";
 import * as vegaLite from "vega-lite";
-import { barPlotCount, makeColorSpec } from "../lib/plots.js";
+import {
+  barPlotCount, barPlotPercent, boxPlot, histogramPlot, makeColorSpec, scatterPlot,
+} from "../lib/plots.js";
 
 const rows = [
   { dataset: "A", gender: "female" },
@@ -50,5 +53,44 @@ describe("makeColorSpec", () => {
       makeColorSpec({ female: "#ff69b4", male: "steelblue" }),
       { domain: ["female", "male"], range: ["#ff69b4", "steelblue"] },
     );
+  });
+});
+
+// Renders a Vega-Lite spec to SVG headlessly and returns the SVG text.
+async function renderSvg(spec) {
+  const view = new vega.View(vega.parse(vegaLite.compile(spec).spec), { renderer: "none" });
+  const svg = await view.toSVG();
+  view.finalize();
+  return svg;
+}
+
+describe("column names with dots or brackets", () => {
+  const dotted = [
+    { "speaker.name": "Ada", "lang.x": "en", "born[1]": "1815" },
+    { "speaker.name": "Lin", "lang.x": "zh", "born[1]": "1990" },
+    { "speaker.name": "Lin", "lang.x": "en", "born[1]": "1991" },
+  ];
+
+  it("escapes them in field names but not in titles", () => {
+    const spec = barPlotCount({ data: dotted, xVar: "speaker.name" });
+    const x = spec.layer.find((layer) => layer.description === "_data_layer").encoding.x;
+    assert.equal(x.field, "speaker\\.name");
+    assert.equal(x.title, "speaker.name");
+  });
+
+  it("plots the columns' values with every builder", async () => {
+    const specs = [
+      barPlotCount({ data: dotted, xVar: "speaker.name", colorVar: "lang.x" }),
+      barPlotPercent({ data: dotted, xVar: "speaker.name", colorVar: "lang.x" }),
+      scatterPlot({ data: dotted, xVar: "born[1]", yVar: "born[1]" }),
+      boxPlot({ data: dotted, xVar: "lang.x", xType: "nominal", yVar: "born[1]", yType: "quantitative" }),
+      histogramPlot({ data: dotted, xVar: "born[1]", xType: "quantitative" }),
+    ];
+    for (const spec of specs) {
+      const svg = await renderSvg(spec);
+      // Unescaped, Vega-Lite finds no values and reports every row as invalid.
+      assert.doesNotMatch(svg, /invalid values/);
+    }
+    assert.match(await renderSvg(specs[0]), />Ada<.*>Lin</s);
   });
 });
