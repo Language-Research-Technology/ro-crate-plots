@@ -24,6 +24,8 @@ function onePlot(plot, globalConfig) {
   };
 }
 
+const VEGA_SCHEMA = "https://vega.github.io/schema/vega/v6.json";
+
 function makeSpec(plotFunction, args) {
   return { makeSpec: { plotFunction, args } };
 }
@@ -276,7 +278,7 @@ describe("buildSpecs", () => {
     it("embeds data into the matching data entry of a Vega spec", () => {
       const [result] = build(onePlot({
         customSpec: {
-          $schema: "https://vega.github.io/schema/vega/v6.json",
+          $schema: VEGA_SCHEMA,
           data: [{ name: "people" }, { name: "other", values: [] }],
           marks: [{ type: "text", encode: { enter: { text: { field: "name" } } } }],
         },
@@ -288,7 +290,7 @@ describe("buildSpecs", () => {
 
     it("leaves a Vega data entry with its own values as it is, with a warning", () => {
       const [result] = build(onePlot({
-        customSpec: { data: [{ name: "people", values: [{ a: 1 }] }], marks: [] },
+        customSpec: { $schema: VEGA_SCHEMA, data: [{ name: "people", values: [{ a: 1 }] }], marks: [] },
       }));
       assert.deepEqual(result.spec.data[0].values, [{ a: 1 }]);
       assert.deepEqual(result.warnings,
@@ -297,8 +299,14 @@ describe("buildSpecs", () => {
 
     it("warns when a Vega spec has no data entry for the dataset", () => {
       const [result] = build(onePlot({
-        customSpec: { data: [{ name: "elsewhere" }], marks: [] },
+        customSpec: { $schema: VEGA_SCHEMA, data: [{ name: "elsewhere" }], marks: [] },
       }));
+      assert.match(result.warnings[0], /no data entry named "people", so no data was embedded/);
+    });
+
+    it("warns when a Vega spec has no data list at all", () => {
+      const [result] = build(onePlot({ customSpec: { $schema: VEGA_SCHEMA, marks: [] } }));
+      assert.equal(result.error, null);
       assert.match(result.warnings[0], /no data entry named "people", so no data was embedded/);
     });
   });
