@@ -1,5 +1,5 @@
 import { strict as assert } from "assert";
-import { plotLabel, validatePlotsConfig } from "../lib/config.js";
+import { plotLabel, validatePlotsConfig } from "../lib/validateconfig.js";
 
 // A fresh valid config for each test, so tests can modify it freely.
 function validConfig() {
