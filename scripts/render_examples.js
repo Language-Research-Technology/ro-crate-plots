@@ -1,4 +1,4 @@
-import { renderTemplate } from '../index.js';
+import { renderTemplate } from '../node.js';
 
 const configFile = "./examples/config/plots-config.json";
 const templateFile = "./template.html";

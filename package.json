@@ -6,6 +6,18 @@
   "author": "Anton Malko",
   "type": "module",
   "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./node": "./node.js"
+  },
+  "files": [
+    "index.js",
+    "node.js",
+    "lib/",
+    "template.html",
+    "README.md",
+    "LICENCE"
+  ],
   "scripts": {
     "prep_example_data": "node ./scripts/prep_example_data.js",
     "render_examples": "node ./scripts/render_examples.js",
@@ -14,16 +26,13 @@
   "dependencies": {
     "@napi-rs/canvas": "^1.0.6",
     "arquero": "^8.0.3",
-    "csv-parse": "^7.0.2",
-    "json2csv": "^6.0.0-alpha.2",
     "nunjucks": "^3.2.4",
-    "ro-crate": "^3.7.2",
-    "roctable": "github:ptsefton/roctable",
-    "sharp": "^0.35.3",
     "vega": "^6.3.1",
     "vega-lite": "^6.4.3"
   },
   "devDependencies": {
-    "mocha": "^11.8.0"
+    "mocha": "^11.8.0",
+    "ro-crate": "^3.7.2",
+    "roctable": "github:ptsefton/roctable"
   }
 }
