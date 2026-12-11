@@ -292,6 +292,26 @@ describe("preparePlots", () => {
     assert.match(plots[2].svg, /^<svg[^>]* width="400"/);
   });
 
+  it("draws each SVG as wide as the column width the caller gives", async () => {
+    const { plots } = await preparePlots({
+      datasets: { inline: { values: people } },
+      plotList: [
+        { dataset: { name: "inline" }, ...bar("language"), config: { actions: false } },
+        { dataset: { name: "inline" }, ...bar("language"), plotCardSpan: 2 },
+      ],
+    }, { columnWidth: 360 });
+    assert.match(plots[0].svg, /^<svg[^>]* width="360"/);
+    assert.match(plots[1].svg, /^<svg[^>]* width="682"/);
+  });
+
+  it("throws unless the column width is a positive number", async () => {
+    const config = { datasets: { inline: { values: people } },
+                     plotList: [{ dataset: { name: "inline" }, ...bar("language") }] };
+    for (const columnWidth of ["360", 0, -1, NaN]) {
+      await assert.rejects(preparePlots(config, { columnWidth }), /'columnWidth' must be a positive number/);
+    }
+  });
+
   it("throws on an invalid config", async () => {
     await assert.rejects(preparePlots({ datasets: {} }), /Invalid plots config/);
   });
