@@ -21,13 +21,15 @@
   "scripts": {
     "prep_example_data": "node ./scripts/prep_example_data.js",
     "render_examples": "node ./scripts/render_examples.js",
-    "test": "mocha"
+    "test": "mocha",
+    "vendor-vega": "node ./scripts/vendor-vega.js"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.6",
     "arquero": "^8.0.3",
     "nunjucks": "^3.2.4",
     "vega": "^6.3.1",
+    "vega-embed": "^7.4.1",
     "vega-lite": "^6.4.3"
   },
   "devDependencies": {

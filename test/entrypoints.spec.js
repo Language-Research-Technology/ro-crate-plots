@@ -52,7 +52,8 @@ describe("entry points", () => {
   it("index.js exports the browser-safe API", () => {
     assert.deepEqual(Object.keys(main).sort(), [
       "barPlotCount", "barPlotPercent", "boxPlot", "histogramPlot",
-      "plotLabel", "preparePlots", "scatterPlot", "validatePlotsConfig",
+      "plotHtml", "plotLabel", "plotScripts", "preparePlots", "scatterPlot",
+      "validatePlotsConfig",
     ]);
   });
 

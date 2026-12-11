@@ -170,7 +170,12 @@ describe("renderSvg", () => {
 
   it("gives a fixed size where the spec asks for its container's size", async () => {
     const svg = await renderSvg(specs.barPlotCount());
-    assert.match(svgTag(svg), /width="600" height="400" viewBox="0 0 600 400"/);
+    assert.match(svgTag(svg), /width="400" height="300" viewBox="0 0 400 300"/);
+  });
+
+  it("uses the given width where the spec asks for its container's width", async () => {
+    const svg = await renderSvg(specs.barPlotCount(), 762);
+    assert.match(svgTag(svg), /width="762" height="300"/);
   });
 
   it("keeps a size set in the spec", async () => {
@@ -271,6 +276,20 @@ describe("preparePlots", () => {
     assert.deepEqual(problems,
       [{ name: "people", message: 'file "people.csv" was not found' }]);
     assert.equal(plots[0].error, 'dataset "people": file "people.csv" was not found');
+  });
+
+  it("draws each SVG as wide as its card's columns, less the menu's strip", async () => {
+    const { plots } = await preparePlots({
+      datasets: { inline: { values: people } },
+      plotList: [
+        { dataset: { name: "inline" }, ...bar("language") },
+        { dataset: { name: "inline" }, ...bar("language"), plotCardSpan: 3 },
+        { dataset: { name: "inline" }, ...bar("language"), config: { actions: false } },
+      ],
+    });
+    assert.match(plots[0].svg, /^<svg[^>]* width="362"/);
+    assert.match(plots[1].svg, /^<svg[^>]* width="1162"/);
+    assert.match(plots[2].svg, /^<svg[^>]* width="400"/);
   });
 
   it("throws on an invalid config", async () => {
