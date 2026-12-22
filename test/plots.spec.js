@@ -162,6 +162,17 @@ describe("boxPlot", () => {
                   /\(got xType "nominal", yType "nominal"\)/);
   });
 
+  it("lets a number axis leave out zero, and leaves a time axis alone", () => {
+    // Time scales have no zero: Vega-Lite would drop the setting with a warning
+    const encoding = (spec) => spec.layer.find((layer) => layer.encoding).encoding;
+    const numbers = boxPlot({ data: people, xVar: "lang", yVar: "year", yType: "quantitative" });
+    assert.deepEqual(encoding(numbers).y.scale, { zero: false });
+    const dates = boxPlot({ data: people, xVar: "lang", yVar: "year", yType: "temporal" });
+    assert.equal(encoding(dates).y.scale, undefined);
+    const datesOnX = boxPlot({ data: people, xVar: "year", xType: "temporal", yVar: "lang" });
+    assert.equal(encoding(datesOnX).x.scale, undefined);
+  });
+
   it("builds box plots of numbers and of dates, on either axis", () => {
     assert.ok(boxPlot({ data: people, xVar: "lang", yVar: "year", yType: "quantitative" }));
     assert.ok(boxPlot({ data: people, xVar: "year", xType: "temporal", yVar: "lang" }));
