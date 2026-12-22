@@ -150,3 +150,20 @@ describe("histogramPlot", () => {
     assert.ok(histogramPlot({ data: years, xVar: "year", xType: "temporal", xTimeUnit: "year" }));
   });
 });
+
+describe("boxPlot", () => {
+  const people = [{ lang: "English", year: "1815" }, { lang: "Mandarin", year: "1990" }];
+
+  it("throws when neither xType nor yType is quantitative or temporal", () => {
+    assert.throws(() => boxPlot({ data: people, xVar: "lang", yVar: "year" }),
+                  /boxPlot needs 'xType' or 'yType' "quantitative" or "temporal".*\(got xType undefined, yType undefined\)/);
+    assert.throws(() => boxPlot({ data: people, xVar: "lang", xType: "nominal",
+                                  yVar: "year", yType: "nominal" }),
+                  /\(got xType "nominal", yType "nominal"\)/);
+  });
+
+  it("builds box plots of numbers and of dates, on either axis", () => {
+    assert.ok(boxPlot({ data: people, xVar: "lang", yVar: "year", yType: "quantitative" }));
+    assert.ok(boxPlot({ data: people, xVar: "year", xType: "temporal", yVar: "lang" }));
+  });
+});
