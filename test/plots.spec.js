@@ -178,3 +178,45 @@ describe("boxPlot", () => {
     assert.ok(boxPlot({ data: people, xVar: "year", xType: "temporal", yVar: "lang" }));
   });
 });
+
+describe("invalid arguments", () => {
+  const people = [{ lang: "English", year: "1815" }];
+
+  it("throws on data that is neither rows nor a dataset name", () => {
+    assert.throws(() => barPlotCount({ data: { lang: "English" }, xVar: "dataset" }),
+                  /'data' must be the rows \(an array\) or a dataset name \(a string\)/);
+  });
+
+  it("throws on an unknown invalidValues, naming the plot function", () => {
+    assert.throws(() => barPlotCount({ data: rows, xVar: "dataset", invalidValues: "hid" }),
+                  /barPlotCount needs 'invalidValues' "show" or "hide" \(got "hid"\)/);
+    assert.throws(() => scatterPlot({ data: people, xVar: "year", yVar: "year", invalidValues: 1 }),
+                  /scatterPlot needs 'invalidValues'.*\(got 1\)/);
+  });
+
+  it("throws on an unknown stackBars, with or without colorVar", () => {
+    for (const colorVar of [undefined, "gender"]) {
+      assert.throws(() => barPlotCount({ data: rows, xVar: "dataset", colorVar, stackBars: "stak" }),
+                    /barPlotCount needs 'stackBars' "stack" or "side_by_side" \(got "stak"\)/);
+      assert.throws(() => barPlotPercent({ data: rows, xVar: "dataset", colorVar, stackBars: "stak" }),
+                    /barPlotPercent needs 'stackBars' "stack", "stack_and_normalize" or "side_by_side"/);
+    }
+  });
+
+  it("throws on a sort that isn't an order or an array", () => {
+    for (const builder of [barPlotCount, barPlotPercent]) {
+      assert.throws(() => builder({ data: rows, xVar: "dataset", sort: "up" }),
+                    /needs 'sort' "ascending", "descending" or an array of values \(got "up"\)/);
+    }
+    assert.throws(() => boxPlot({ data: people, xVar: "lang", yVar: "year",
+                                  yType: "quantitative", sort: "ascending" }),
+                  /boxPlot needs 'sort' to be an array of values \(got "ascending"\)/);
+  });
+
+  it("accepts the valid sorts", () => {
+    for (const sort of ["ascending", "descending", ["B", "A"]]) {
+      assert.ok(barPlotCount({ data: rows, xVar: "dataset", sort }));
+      assert.ok(barPlotPercent({ data: rows, xVar: "dataset", sort }));
+    }
+  });
+});
