@@ -10,7 +10,7 @@ function configWith(datasets) {
     datasets,
     plotList: Object.keys(datasets).map((name) => ({
       dataset: { name },
-      makeSpec: { plotFunction: "barPlotCount", args: {} },
+      specRecipe: { plotFunction: "barPlotCount", args: {} },
     })),
   };
 }

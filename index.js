@@ -6,6 +6,7 @@
 
 export { preparePlots } from "./lib/prepareplots.js";
 export { plotHtml, plotScripts } from "./lib/plothtml.js";
+export { specFileList } from "./lib/buildspecs.js";
 export { validatePlotsConfig, plotLabel } from "./lib/validateconfig.js";
 export {
     barPlotCount, barPlotPercent, boxPlot, histogramPlot, scatterPlot

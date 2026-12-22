@@ -14,6 +14,7 @@
     "index.js",
     "node.js",
     "lib/",
+    "!lib/mapplots.js",
     "template.html",
     "README.md",
     "LICENCE"
@@ -25,7 +26,6 @@
     "vendor-vega": "node ./scripts/vendor-vega.js"
   },
   "dependencies": {
-    "@napi-rs/canvas": "^1.0.6",
     "arquero": "^8.0.3",
     "nunjucks": "^3.2.4",
     "vega": "^6.3.1",
@@ -33,6 +33,7 @@
     "vega-lite": "^6.4.3"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.0.6",
     "mocha": "^11.8.0",
     "ro-crate": "^3.7.2",
     "roctable": "github:ptsefton/roctable"

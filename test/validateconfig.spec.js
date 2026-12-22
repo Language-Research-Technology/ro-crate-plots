@@ -15,7 +15,7 @@ function validConfig() {
         id: "speakers-by-dataset",
         title: "Counts of speakers",
         dataset: { name: "speakers" },
-        makeSpec: { plotFunction: "barPlotCount", args: { xVar: "dataset_name" } },
+        specRecipe: { plotFunction: "barPlotCount", args: { xVar: "dataset_name" } },
         plotCardSpan: 2,
       },
       {
@@ -57,7 +57,7 @@ describe("validatePlotsConfig", () => {
 
     it("accepts an unknown plotFunction (checked when plots are built)", () => {
       const config = validConfig();
-      config.plotList[0].makeSpec.plotFunction = "futurePlot";
+      config.plotList[0].specRecipe.plotFunction = "futurePlot";
       assert.deepEqual(problemsFor(config), []);
     });
   });
@@ -108,8 +108,8 @@ describe("validatePlotsConfig", () => {
 
   describe("top level", () => {
     it("rejects a non-object config", () => {
-      assertOneProblem(null, /must be an object/);
-      assertOneProblem([], /must be an object/);
+      assertOneProblem(null, /the config must be an object with 'datasets' and 'plotList'/);
+      assertOneProblem([], /the config must be an object with 'datasets' and 'plotList'/);
     });
 
     it("rejects the old { plots: ... } wrapper with a hint", () => {
@@ -121,23 +121,29 @@ describe("validatePlotsConfig", () => {
       const config = validConfig();
       config.datasets = [];
       // The plots' dataset names can't be checked either, so expect those too.
-      assert.match(problemsFor(config)[0], /'datasets' must be an object/);
+      assert.match(problemsFor(config)[0], /'datasets' must be an object of named datasets/);
     });
 
     it("requires plotList to be an array", () => {
       const config = validConfig();
       config.plotList = {};
-      assertOneProblem(config, /'plotList' must be an array/);
+      assertOneProblem(config, /'plotList' must be an array of plots/);
     });
 
     it("requires globalConfig, if given, to be an object", () => {
       const config = validConfig();
       config.globalConfig = "actions";
-      assertOneProblem(config, /'globalConfig' must be an object/);
+      assertOneProblem(config, /'globalConfig' must be an object of Vega Embed options/);
     });
   });
 
   describe("datasets", () => {
+    it("requires each dataset to be an object", () => {
+      const config = validConfig();
+      config.datasets.speakers = "speakers.csv";
+      assertOneProblem(config, /datasets\["speakers"\] must be an object saying where the data comes from/);
+    });
+
     it("requires exactly one of table, path or values", () => {
       const config = validConfig();
       config.datasets.speakers = { table: "RepositoryObject", path: "x.csv" };
@@ -150,7 +156,7 @@ describe("validatePlotsConfig", () => {
     it("requires table to be a non-empty string", () => {
       const config = validConfig();
       config.datasets.speakers = { table: " " };
-      assertOneProblem(config, /\.table must be a non-empty string/);
+      assertOneProblem(config, /\.table must be the name of a table/);
     });
 
     it("requires path to name a .csv or .json file", () => {
@@ -169,7 +175,7 @@ describe("validatePlotsConfig", () => {
     it("requires values to be an array", () => {
       const config = validConfig();
       config.datasets.manual = { values: { group: "A" } };
-      assertOneProblem(config, /\.values must be an array/);
+      assertOneProblem(config, /\.values must be an array of rows/);
     });
   });
 
@@ -180,13 +186,14 @@ describe("validatePlotsConfig", () => {
       assert.deepEqual(problemsFor(config), []);
     });
 
-    it("requires an id, if given, to be a non-empty string", () => {
+    it("requires an id, if given, to be letters, digits, '-' or '_' only", () => {
       const config = validConfig();
-      config.plotList[0].id = "";
-      assertOneProblem(config, /Plot 1: 'id', if given, must be a non-empty string/);
-
-      config.plotList[0].id = 7;
-      assertOneProblem(config, /Plot 1: 'id', if given, must be a non-empty string/);
+      for (const id of ["", 7, "two words", "a/b", "é", "plot.json"]) {
+        config.plotList[0].id = id;
+        assertOneProblem(config, /Plot 1.*: 'id', if given, must be letters, digits, '-' or '_' only/);
+      }
+      config.plotList[0].id = "Plot_2-b";
+      assert.deepEqual(problemsFor(config), []);
     });
 
     it("rejects duplicate ids", () => {
@@ -198,7 +205,7 @@ describe("validatePlotsConfig", () => {
     it("requires dataset.name", () => {
       const config = validConfig();
       config.plotList[0].dataset = {};
-      assertOneProblem(config, /'dataset\.name' must be a non-empty string/);
+      assertOneProblem(config, /'dataset' must name one of the config's datasets/);
     });
 
     it("requires dataset.name to be defined in datasets", () => {
@@ -207,19 +214,66 @@ describe("validatePlotsConfig", () => {
       assertOneProblem(config, /dataset "missing" is not defined/);
     });
 
-    it("requires makeSpec or a non-empty customSpec", () => {
-      const config = validConfig();
-      config.plotList[1].customSpec = {};
-      assertOneProblem(config, /needs either 'makeSpec' or a non-empty 'customSpec'/);
+    it("rejects a customSpec with data of its own where the dataset's goes", () => {
+      const VEGA = "https://vega.github.io/schema/vega/v6.json";
+      const cases = [
+        [{ mark: "bar", data: { values: [{ a: 1 }] } }, /\(data\.values\)/],
+        [{ mark: "bar", data: { url: "people.csv" } }, /\(data\.url\)/],
+        [{ $schema: VEGA, data: [{ name: "manual", values: [] }] }, /\('values' in data entry "manual"\)/],
+        [{ $schema: VEGA, data: [{ name: "manual", url: "x.json" }] }, /\('url' in data entry "manual"\)/],
+      ];
+      for (const [customSpec, where] of cases) {
+        const config = validConfig();
+        config.plotList[1].customSpec = customSpec;
+        assertOneProblem(config, /'customSpec' must not contain its own data/);
+        assertOneProblem(config, where);
+      }
     });
 
-    it("requires makeSpec to have a plotFunction and args", () => {
+    it("accepts a customSpec naming its dataset, and other Vega data entries", () => {
       const config = validConfig();
-      config.plotList[0].makeSpec = { plotFunction: "", args: [] };
+      config.plotList[1].customSpec = { mark: "bar", data: { name: "manual", format: { type: "json" } } };
+      assert.deepEqual(problemsFor(config), []);
+
+      config.plotList[1].customSpec = {
+        $schema: "https://vega.github.io/schema/vega/v6.json",
+        data: [{ name: "manual" }, { name: "lookup", values: [{ a: 1 }] }],
+      };
+      assert.deepEqual(problemsFor(config), []);
+    });
+
+    it("requires specRecipe or a non-empty customSpec", () => {
+      const config = validConfig();
+      config.plotList[1].customSpec = {};
+      assertOneProblem(config, /needs either 'specRecipe' or a non-empty 'customSpec'/);
+    });
+
+    it("requires each plot to be an object", () => {
+      const config = validConfig();
+      config.plotList[1] = "scatter";
+      assertOneProblem(config, /Plot 2 must be an object with the plot's settings/);
+    });
+
+    it("requires specRecipe to be an object", () => {
+      const config = validConfig();
+      config.plotList[0].specRecipe = "barPlotCount";
+      assertOneProblem(config, /'specRecipe' must be an object of the form \{ "plotFunction"/);
+    });
+
+    it("requires specRecipe to have a plotFunction and args", () => {
+      const config = validConfig();
+      config.plotList[0].specRecipe = { plotFunction: "", args: [] };
       const problems = problemsFor(config);
       assert.equal(problems.length, 2);
-      assert.match(problems[0], /'makeSpec\.plotFunction' must be a non-empty string/);
-      assert.match(problems[1], /'makeSpec\.args' must be an object/);
+      assert.match(problems[0], /'specRecipe\.plotFunction' must be the name of a plot function/);
+      assert.match(problems[1], /'specRecipe\.args' must be an object of the plot function's arguments/);
+    });
+
+    it("rejects makeSpec, naming its new name", () => {
+      const config = validConfig();
+      config.plotList[0].makeSpec = config.plotList[0].specRecipe;
+      delete config.plotList[0].specRecipe;
+      assertOneProblem(config, /Plot 1.*: 'makeSpec' is now called 'specRecipe'; rename it/);
     });
 
     it("rejects generatedSpec", () => {
@@ -230,11 +284,11 @@ describe("validatePlotsConfig", () => {
 
     it("checks the optional fields' types", () => {
       for (const [field, value, pattern] of [
-        ["config", "svg", /'config' must be an object/],
-        ["customSpec", "spec", /'customSpec' must be an object/],
+        ["config", "svg", /'config' must be an object of Vega Embed options/],
+        ["customSpec", "spec", /'customSpec' must be a Vega or Vega-Lite spec/],
         ["plotCardSpan", 4, /'plotCardSpan' must be 1, 2 or 3/],
         ["plotCardSpan", "2", /'plotCardSpan' must be 1, 2 or 3/],
-        ["title", ["a", "b"], /'title' must be a string/],
+        ["title", ["a", "b"], /'title' must be a string \(the heading/],
       ]) {
         const config = validConfig();
         config.plotList[0][field] = value;
@@ -281,6 +335,6 @@ describe("hasCustomSpec", () => {
 
   it("is false for an empty or missing customSpec", () => {
     assert.equal(hasCustomSpec({ customSpec: {} }), false);
-    assert.equal(hasCustomSpec({ makeSpec: { plotFunction: "barPlotCount", args: {} } }), false);
+    assert.equal(hasCustomSpec({ specRecipe: { plotFunction: "barPlotCount", args: {} } }), false);
   });
 });

@@ -11,7 +11,7 @@ function configWith(datasets) {
     datasets,
     plotList: Object.keys(datasets).map((name) => ({
       dataset: { name },
-      makeSpec: { plotFunction: "barPlotCount", args: {} },
+      specRecipe: { plotFunction: "barPlotCount", args: {} },
     })),
   };
 }
@@ -155,9 +155,9 @@ describe("renderSvg", () => {
     histogramPlot: () => histogramPlot({ data: people, xVar: "year", xType: "quantitative" }),
     boxPlot: () => boxPlot({ data: people, xVar: "language", yVar: "year", yType: "quantitative" }),
   };
-  for (const [name, makeSpec] of Object.entries(specs)) {
+  for (const [name, makeTestSpec] of Object.entries(specs)) {
     it(`renders a ${name} spec`, async () => {
-      const svg = await renderSvg(makeSpec());
+      const svg = await renderSvg(makeTestSpec());
       assert.match(svg, /^<svg[^>]*>/);
       assert.match(svg, /<\/svg>$/);
     });
@@ -208,7 +208,7 @@ describe("preparePlots", () => {
     console.info = info;
   });
 
-  const bar = (xVar) => ({ makeSpec: { plotFunction: "barPlotCount", args: { xVar } } });
+  const bar = (xVar) => ({ specRecipe: { plotFunction: "barPlotCount", args: { xVar } } });
 
   const config = {
     datasets: {

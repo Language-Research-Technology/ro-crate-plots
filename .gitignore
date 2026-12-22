@@ -7,9 +7,10 @@ node_modules
 # Draft code
 drafts
 
-# Examples -- ignore data and generated dashboard
+# Examples -- ignore data, and the generated dashboard and spec files
 examples/data
 examples/example_dashboard.html
+examples/specs
 
 # Map tiles cache for map plots
 tile_cache
