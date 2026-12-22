@@ -10,15 +10,13 @@ const people = [
 // Builds the specs for a config whose datasets are all `values` datasets.
 function build(rawConfig) {
   const config = validatePlotsConfig(rawConfig);
-  const datasets = Object.fromEntries(
-    Object.entries(config.datasets).map(([name, dataset]) => [name, dataset.values]));
-  return buildSpecs(config, { datasets, problems: [] });
+  return buildSpecs(config, { datasets: config.datasets.values, problems: [] });
 }
 
 // A config with one plot on the `people` dataset.
 function onePlot(plot, globalConfig) {
   return {
-    datasets: { people: { values: people } },
+    datasets: { values: { people } },
     ...(globalConfig && { globalConfig }),
     plotList: [{ dataset: { name: "people" }, ...plot }],
   };
@@ -39,7 +37,7 @@ describe("buildSpecs", () => {
   describe("results", () => {
     it("describes each plot, in plotList order", () => {
       const results = build({
-        datasets: { people: { values: people } },
+        datasets: { values: { people } },
         plotList: [
           { id: "langs", title: "Languages", plotCardSpan: 2, dataset: { name: "people" },
             ...specRecipe("barPlotCount", { xVar: "language" }) },
@@ -73,7 +71,7 @@ describe("buildSpecs", () => {
 
     it("gives a plot whose dataset failed that dataset's problem as its error", () => {
       const config = validatePlotsConfig({
-        datasets: { good: { values: people }, bad: { table: "T" } },
+        datasets: { values: { good: people }, memory: { bad: "T" } },
         plotList: [
           { dataset: { name: "bad" }, ...specRecipe("barPlotCount", { xVar: "language" }) },
           { dataset: { name: "good" }, ...specRecipe("barPlotCount", { xVar: "language" }) },
@@ -81,17 +79,17 @@ describe("buildSpecs", () => {
       });
       const [bad, good] = buildSpecs(config, {
         datasets: { good: people },
-        problems: [{ name: "bad", message: 'no data was supplied (table "T")' }],
+        problems: [{ name: "bad", message: `no rows were passed in 'memory' under "T"` }],
       });
 
       assert.equal(bad.spec, null);
-      assert.equal(bad.error, 'dataset "bad": no data was supplied (table "T")');
+      assert.equal(bad.error, `dataset "bad": no rows were passed in 'memory' under "T"`);
       assert.equal(good.error, null);
     });
 
     it("builds the good plots when one fails", () => {
       const results = build({
-        datasets: { people: { values: people } },
+        datasets: { values: { people } },
         plotList: [
           { dataset: { name: "people" }, ...specRecipe("noSuchPlot", {}) },
           { dataset: { name: "people" }, ...specRecipe("barPlotCount", { xVar: "language" }) },
@@ -222,7 +220,7 @@ describe("buildSpecs", () => {
     describe("column names with a dot", () => {
       const dotted = [{ "speaker.name": "Ada", other: 1 }];
       const withDotted = (field) => ({
-        datasets: { people: { values: dotted } },
+        datasets: { values: { people: dotted } },
         plotList: [{ dataset: { name: "people" }, ...vegaLite({
           mark: "bar",
           encoding: { x: { field } },
@@ -307,7 +305,7 @@ describe("specFileList", () => {
 
   it("names each file by the plot's id, or its position", () => {
     const plots = build({
-      datasets: { people: { values: people } },
+      datasets: { values: { people } },
       plotList: [
         { dataset: { name: "people" }, ...bar("language") },
         { dataset: { name: "people" }, ...specRecipe("noSuchPlot", {}) },
@@ -354,7 +352,7 @@ describe("specFileList", () => {
 
   it("has a file for a plot whose dataset is missing: its spec needs only the config", () => {
     const config = validatePlotsConfig({
-      datasets: { gone: { table: "T" } },
+      datasets: { memory: { gone: "T" } },
       plotList: [{ dataset: { name: "gone" }, ...bar("language") }],
     });
     const plots = buildSpecs(config, { datasets: {}, problems: [] });
@@ -375,7 +373,7 @@ describe("specFileList", () => {
 
   it("throws if two plots would get the same file name", () => {
     const plots = build({
-      datasets: { people: { values: people } },
+      datasets: { values: { people } },
       plotList: [
         { id: "plot-2", dataset: { name: "people" }, ...bar("language") },
         { dataset: { name: "people" }, ...bar("born") },

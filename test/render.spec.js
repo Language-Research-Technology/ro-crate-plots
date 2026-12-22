@@ -6,13 +6,12 @@ import { renderTemplate } from "../lib/render.js";
 
 const CSV = "name,language\nAda,English\nLin,Mandarin\nKim,Mandarin\n";
 
-// A config using a CSV file, a table supplied by the caller, and a missing file
+// A config using a CSV file, rows the caller has in memory, and a missing file
 const CONFIG = {
   globalConfig: { actions: false },
   datasets: {
-    people: { path: "people.csv" },
-    staff: { table: "Staff" },
-    missing: { path: "nowhere.csv" },
+    files: { people: "people.csv", missing: "nowhere.csv" },
+    memory: { staff: "Staff" },
   },
   plotList: [
     { id: "languages", title: "Languages <b>bold</b>", dataset: { name: "people" },
@@ -40,7 +39,7 @@ describe("renderTemplate", () => {
     result = await renderTemplate({
       configFile,
       outputHTML: path.join(dir, "out.html"),
-      data: { staff: [{ role: "Lecturer" }, { role: "Tutor" }] },
+      memory: { Staff: [{ role: "Lecturer" }, { role: "Tutor" }] },
       dumpSpecs: path.join(dir, "specs"),
       vega: "cdn",
       columnWidth: 300,

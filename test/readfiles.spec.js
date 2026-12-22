@@ -5,10 +5,12 @@ import path from "path";
 import { readDatasetFiles } from "../lib/readfiles.js";
 
 // A config with one plot per dataset, so every dataset is referenced.
+// `datasets` is grouped, as in a config.
 function configWith(datasets) {
+  const names = Object.values(datasets).flatMap((group) => Object.keys(group));
   return {
     datasets,
-    plotList: Object.keys(datasets).map((name) => ({
+    plotList: names.map((name) => ({
       dataset: { name },
       specRecipe: { plotFunction: "barPlotCount", args: {} },
     })),
@@ -32,10 +34,11 @@ describe("readDatasetFiles", () => {
     fs.writeFileSync(path.join(dir, name), text, "utf8");
   }
 
-  // Reads a single path dataset named "d" and returns { data, problem }.
+  // Reads a single file and returns { data, problem }.
   async function readOne(filePath) {
-    const { data, problems } = await readDatasetFiles(configWith({ d: { path: filePath } }), dir);
-    return { data: data.d, problem: problems[0]?.message };
+    const config = configWith({ files: { d: filePath } });
+    const { files, problems } = await readDatasetFiles(config, dir);
+    return { data: files[filePath], problem: problems.files[filePath] };
   }
 
   describe("CSV files", () => {
@@ -134,30 +137,42 @@ describe("readDatasetFiles", () => {
 
   describe("config validation", () => {
     it("throws on an invalid config before reading anything", async () => {
-      const config = configWith({ d: { path: "d.txt" } });
-      await assert.rejects(readDatasetFiles(config, dir), /\.path must be a path to a \.csv or \.json file/);
+      const config = configWith({ files: { d: "d.txt" } });
+      await assert.rejects(readDatasetFiles(config, dir), /must be a path to a \.csv or \.json file/);
     });
   });
 
   describe("which files are read", () => {
-    it("reads only path datasets used by some plot", async () => {
+    it("reads only the files of datasets used by some plot", async () => {
       writeFile("used.csv", "a\n1\n");
       writeFile("unused.csv", "a\n2\n");
-      const config = configWith({ used: { path: "used.csv" }, table: { table: "T" }, inline: { values: [] } });
-      config.datasets.unused = { path: "unused.csv" };
+      const config = configWith({
+        files: { used: "used.csv" },
+        memory: { speakers: "T" },
+        values: { inline: [] },
+      });
+      config.datasets.files.unused = "unused.csv";
 
-      const { data, problems } = await readDatasetFiles(config, dir);
-      assert.deepEqual(Object.keys(data), ["used"]);
-      assert.deepEqual(problems, []);
+      const { files, problems } = await readDatasetFiles(config, dir);
+      assert.deepEqual(Object.keys(files), ["used.csv"]);
+      assert.deepEqual(problems, { files: {} });
     });
 
-    it("reads the good files when others fail", async () => {
-      writeFile("ok.csv", "a\n1\n");
-      const config = configWith({ good: { path: "ok.csv" }, bad: { path: "missing.csv" } });
-      const { data, problems } = await readDatasetFiles(config, dir);
+    it("reads a file that several datasets name once, under its path", async () => {
+      writeFile("x.csv", "a\n1\n");
+      const config = configWith({ files: { first: "x.csv", second: "x.csv" } });
+      const { files } = await readDatasetFiles(config, dir);
+      assert.deepEqual(files, { "x.csv": [{ a: "1" }] });
+    });
 
-      assert.deepEqual(Object.keys(data), ["good"]);
-      assert.deepEqual(problems.map((p) => p.name), ["bad"]);
+    it("reads the good files when others fail, giving problems under their paths", async () => {
+      writeFile("ok.csv", "a\n1\n");
+      const config = configWith({ files: { good: "ok.csv", bad: "missing.csv" } });
+      const { files, problems } = await readDatasetFiles(config, dir);
+
+      assert.deepEqual(Object.keys(files), ["ok.csv"]);
+      assert.deepEqual(problems,
+        { files: { "missing.csv": 'file "missing.csv" was not found' } });
     });
   });
 });

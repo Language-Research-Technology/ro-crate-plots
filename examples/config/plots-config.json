@@ -5,8 +5,8 @@
     }
   },
   "datasets": {
-    "RepositoryObject": {
-      "path": "../data/ro-crate_RepositoryObject.csv"
+    "files": {
+      "RepositoryObject": "../data/ro-crate_RepositoryObject.csv"
     }
   },
   "plotList": [

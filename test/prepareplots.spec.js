@@ -6,82 +6,104 @@ import {
 } from "../lib/plots.js";
 
 // A config with one plot per dataset, so every dataset is referenced.
+// `datasets` is grouped, as in a config.
 function configWith(datasets) {
+  const names = Object.values(datasets).flatMap((group) => Object.keys(group));
   return {
     datasets,
-    plotList: Object.keys(datasets).map((name) => ({
+    plotList: names.map((name) => ({
       dataset: { name },
       specRecipe: { plotFunction: "barPlotCount", args: {} },
     })),
   };
 }
 
-// Collects a single dataset named "d" and returns { data, problem }.
-function collectOne(dataset, data) {
-  const { datasets, problems } = collectDatasets(configWith({ d: dataset }), data);
+// Collects a single dataset named "d" from a group and returns
+// { data, problem }.
+function collectOne(group, source, supplied) {
+  const config = configWith({ [group]: { d: source } });
+  const { datasets, problems } = collectDatasets(config, supplied);
   return { data: datasets.d, problem: problems[0]?.message };
 }
 
 describe("collectDatasets", () => {
   describe("values datasets", () => {
-    it("returns the values from the config", () => {
-      const values = [{ group: "A", n: 3 }];
-      const { data, problem } = collectOne({ values });
+    it("returns the rows from the config", () => {
+      const rows = [{ group: "A", n: 3 }];
+      const { data, problem } = collectOne("values", rows);
       assert.equal(problem, undefined);
-      assert.equal(data, values);
+      assert.equal(data, rows);
     });
 
     it("reports rows that are not objects", () => {
-      const { problem } = collectOne({ values: [{ a: 1 }, "b"] });
+      const { problem } = collectOne("values", [{ a: 1 }, "b"]);
       assert.match(problem, /'values' row 2 is not an object/);
-    });
-
-    it("ignores supplied data for a values dataset", () => {
-      const values = [{ a: 1 }];
-      const { data } = collectOne({ values }, { d: [{ a: 2 }] });
-      assert.equal(data, values);
     });
   });
 
-  describe("table and path datasets", () => {
-    it("returns the data supplied for the dataset name", () => {
-      const supplied = [{ a: 1 }, { a: 2 }];
-      for (const dataset of [{ table: "T" }, { path: "d.csv" }]) {
-        const { data, problem } = collectOne(dataset, { d: supplied });
-        assert.equal(problem, undefined);
-        assert.equal(data, supplied);
-      }
+  describe("memory and files datasets", () => {
+    it("returns the rows passed in under the name or path the config gives", () => {
+      const rows = [{ a: 1 }, { a: 2 }];
+      const fromMemory = collectOne("memory", "T", { memory: { T: rows } });
+      assert.equal(fromMemory.problem, undefined);
+      assert.equal(fromMemory.data, rows);
+
+      const fromFile = collectOne("files", "d.csv", { files: { "d.csv": rows } });
+      assert.equal(fromFile.problem, undefined);
+      assert.equal(fromFile.data, rows);
     });
 
-    it("reports missing data, naming where it should come from", () => {
-      assert.match(collectOne({ table: "T" }, {}).problem,
-                   /no data was supplied \(table "T"\)/);
-      assert.match(collectOne({ path: "d.csv" }).problem,
-                   /no data was supplied \(file "d\.csv"\)/);
+    it("doesn't take rows passed in under the dataset's name", () => {
+      const rows = [{ a: 1 }];
+      assert.match(collectOne("memory", "T", { memory: { d: rows } }).problem,
+                   /no rows were passed in 'memory' under "T"/);
+      assert.match(collectOne("files", "d.csv", { files: { d: rows } }).problem,
+                   /no rows were passed in 'files' under "d\.csv"/);
     });
 
-    it("reports the caller's own problem for a dataset without data", () => {
-      const config = configWith({ d: { path: "d.csv" } });
-      const supplied = [
+    it("doesn't mix up memory and files", () => {
+      const rows = [{ a: 1 }];
+      const { problem } = collectOne("memory", "T", {
+        files: { T: rows },
+        problems: { files: { T: "a file problem" } },
+      });
+      assert.match(problem, /no rows were passed in 'memory' under "T"/);
+    });
+
+    it("gives datasets that name the same rows the same rows", () => {
+      const rows = [{ a: 1 }];
+      const config = configWith({ memory: { first: "T", second: "T" } });
+      const { datasets, problems } = collectDatasets(config, { memory: { T: rows } });
+      assert.deepEqual(problems, []);
+      assert.equal(datasets.first, rows);
+      assert.equal(datasets.second, rows);
+    });
+
+    it("reports the caller's own problem, passed in under the name or path", () => {
+      const config = configWith({ files: { d: "d.csv" }, memory: { m: "T" } });
+      const supplied = {
+        files: { "d.csv": 'file "d.csv" was not found', "unused.csv": "ignored" },
+        memory: { T: "roctable failed" },
+      };
+      const { problems } = collectDatasets(config, { problems: supplied });
+      assert.deepEqual(problems, [
         { name: "d", message: 'file "d.csv" was not found' },
-        { name: "unused", message: "ignored" },
-      ];
-      const { problems } = collectDatasets(config, {}, supplied);
-      assert.deepEqual(problems, [{ name: "d", message: 'file "d.csv" was not found' }]);
+        { name: "m", message: "roctable failed" },
+      ]);
     });
 
-    it("reports supplied data that is not an array of row objects", () => {
-      assert.match(collectOne({ table: "T" }, { d: { a: [1] } }).problem,
-                   /the data supplied \(table "T"\) must be an array of rows/);
-      assert.match(collectOne({ path: "d.csv" }, { d: [1] }).problem,
-                   /the data supplied \(file "d\.csv"\) row 1 is not an object/);
+    it("reports rows that are not an array of row objects", () => {
+      assert.match(collectOne("memory", "T", { memory: { T: { a: [1] } } }).problem,
+                   /the rows passed in 'memory' under "T" must be an array of rows/);
+      assert.match(collectOne("files", "d.csv", { files: { "d.csv": [1] } }).problem,
+                   /the rows passed in 'files' under "d\.csv" row 1 is not an object/);
     });
   });
 
   describe("which datasets are collected", () => {
     it("collects only datasets referenced by some plot, each once", () => {
-      const config = configWith({ used: { values: [{ a: 1 }] } });
-      config.datasets.unused = { table: "T" };
+      const config = configWith({ values: { used: [{ a: 1 }] } });
+      config.datasets.memory = { unused: "T" };
       config.plotList.push({ dataset: { name: "used" }, customSpec: { mark: "bar" } });
 
       const { datasets, problems } = collectDatasets(config);
@@ -91,18 +113,20 @@ describe("collectDatasets", () => {
 
     it("collects the good datasets when others fail", () => {
       const config = configWith({
-        good: { values: [{ a: 1 }] },
-        missing: { table: "T" },
-        alsoGood: { path: "ok.csv" },
+        values: { good: [{ a: 1 }] },
+        memory: { missing: "T" },
+        files: { alsoGood: "ok.csv" },
       });
-      const { datasets, problems } = collectDatasets(config, { alsoGood: [{ a: 1 }] });
+      const { datasets, problems } = collectDatasets(config, {
+        files: { "ok.csv": [{ a: 1 }] },
+      });
 
       assert.deepEqual(Object.keys(datasets).sort(), ["alsoGood", "good"]);
       assert.deepEqual(problems.map((p) => p.name), ["missing"]);
     });
 
     it("returns nothing for a config with no plots", () => {
-      const result = collectDatasets({ datasets: { d: { values: [] } }, plotList: [] });
+      const result = collectDatasets({ datasets: { values: { d: [] } }, plotList: [] });
       assert.deepEqual(result, { datasets: {}, problems: [] });
     });
   });
@@ -212,23 +236,23 @@ describe("preparePlots", () => {
 
   const config = {
     datasets: {
-      fromFile: { path: "people.csv" },
-      fromTable: { table: "people" },
-      inline: { values: people },
-      missing: { table: "nowhere" },
+      files: { fromFile: "people.csv" },
+      memory: { fromMemory: "people", missing: "nowhere" },
+      values: { inline: people },
     },
     plotList: [
       { id: "by-language", dataset: { name: "fromFile" }, ...bar("language") },
       { id: "by-name", dataset: { name: "fromFile" }, ...bar("name") },
-      { dataset: { name: "fromTable" }, ...bar("year") },
+      { dataset: { name: "fromMemory" }, ...bar("year") },
       { dataset: { name: "inline" }, ...bar("language") },
       { dataset: { name: "missing" }, ...bar("language") },
     ],
   };
-  const data = { fromFile: people, fromTable: people };
+  const files = { "people.csv": people };
+  const memory = { people };
 
   it("prepares a spec and an SVG for each plot, in plotList order", async () => {
-    const { plots } = await preparePlots(config, { data });
+    const { plots } = await preparePlots(config, { memory, files });
     assert.deepEqual(plots.map((plot) => plot.label), [
       'Plot 1 ("by-language")', 'Plot 2 ("by-name")', "Plot 3", "Plot 4", "Plot 5",
     ]);
@@ -239,22 +263,22 @@ describe("preparePlots", () => {
   });
 
   it("embeds in each spec only the columns its plot uses", async () => {
-    const { plots } = await preparePlots(config, { data });
+    const { plots } = await preparePlots(config, { memory, files });
     assert.deepEqual(Object.keys(plots[0].spec.data.values[0]), ["language"]);
     assert.deepEqual(Object.keys(plots[1].spec.data.values[0]), ["name"]);
   });
 
   it("reports a dataset without data in problems and on its plots", async () => {
-    const { plots, problems } = await preparePlots(config, { data });
+    const { plots, problems } = await preparePlots(config, { memory, files });
     assert.deepEqual(problems,
-      [{ name: "missing", message: 'no data was supplied (table "nowhere")' }]);
-    assert.match(plots[4].error, /^dataset "missing": no data was supplied/);
+      [{ name: "missing", message: `no rows were passed in 'memory' under "nowhere"` }]);
+    assert.match(plots[4].error, /^dataset "missing": no rows were passed/);
     assert.equal(plots[4].svg, null);
   });
 
   it("turns a render failure into the plot's error, keeping the other plots", async () => {
     const { plots } = await preparePlots({
-      datasets: { inline: { values: people } },
+      datasets: { values: { inline: people } },
       plotList: [
         { dataset: { name: "inline" }, customSpec: { mark: "no-such-mark" } },
         { dataset: { name: "inline" }, ...bar("language") },
@@ -268,11 +292,11 @@ describe("preparePlots", () => {
 
   it("takes the result of readDatasetFiles, keeping its reasons", async () => {
     const fileConfig = {
-      datasets: { people: { path: "people.csv" } },
+      datasets: { files: { people: "people.csv" } },
       plotList: [{ dataset: { name: "people" }, ...bar("language") }],
     };
-    const files = await readDatasetFiles(fileConfig, "/no/such/directory");
-    const { plots, problems } = await preparePlots(fileConfig, files);
+    const read = await readDatasetFiles(fileConfig, "/no/such/directory");
+    const { plots, problems } = await preparePlots(fileConfig, read);
     assert.deepEqual(problems,
       [{ name: "people", message: 'file "people.csv" was not found' }]);
     assert.equal(plots[0].error, 'dataset "people": file "people.csv" was not found');
@@ -280,7 +304,7 @@ describe("preparePlots", () => {
 
   it("draws each SVG as wide as its card's columns, less the menu's strip", async () => {
     const { plots } = await preparePlots({
-      datasets: { inline: { values: people } },
+      datasets: { values: { inline: people } },
       plotList: [
         { dataset: { name: "inline" }, ...bar("language") },
         { dataset: { name: "inline" }, ...bar("language"), plotCardSpan: 3 },
@@ -294,7 +318,7 @@ describe("preparePlots", () => {
 
   it("draws each SVG as wide as the column width the caller gives", async () => {
     const { plots } = await preparePlots({
-      datasets: { inline: { values: people } },
+      datasets: { values: { inline: people } },
       plotList: [
         { dataset: { name: "inline" }, ...bar("language"), config: { actions: false } },
         { dataset: { name: "inline" }, ...bar("language"), plotCardSpan: 2 },
@@ -305,7 +329,7 @@ describe("preparePlots", () => {
   });
 
   it("throws unless the column width is a positive number", async () => {
-    const config = { datasets: { inline: { values: people } },
+    const config = { datasets: { values: { inline: people } },
                      plotList: [{ dataset: { name: "inline" }, ...bar("language") }] };
     for (const columnWidth of ["360", 0, -1, NaN]) {
       await assert.rejects(preparePlots(config, { columnWidth }), /'columnWidth' must be a positive number/);
@@ -318,9 +342,11 @@ describe("preparePlots", () => {
 
   it("changes neither the config nor the data", async () => {
     const configBefore = structuredClone(config);
-    const dataBefore = structuredClone(data);
-    await preparePlots(config, { data });
+    const filesBefore = structuredClone(files);
+    const memoryBefore = structuredClone(memory);
+    await preparePlots(config, { memory, files });
     assert.deepEqual(config, configBefore);
-    assert.deepEqual(data, dataBefore);
+    assert.deepEqual(files, filesBefore);
+    assert.deepEqual(memory, memoryBefore);
   });
 });

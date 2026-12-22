@@ -5,9 +5,9 @@ import { hasCustomSpec, plotLabel, validatePlotsConfig } from "../lib/validateco
 function validConfig() {
   return {
     datasets: {
-      speakers: { table: "RepositoryObject" },
-      cleaned: { path: "data/speakers-cleaned.csv" },
-      manual: { values: [{ group: "A", n: 3 }] },
+      memory: { speakers: "RepositoryObject" },
+      files: { cleaned: "data/speakers-cleaned.csv" },
+      values: { manual: [{ group: "A", n: 3 }] },
     },
     globalConfig: { actions: false },
     plotList: [
@@ -83,15 +83,13 @@ describe("validatePlotsConfig", () => {
       assert.deepEqual(validatePlotsConfig(config).globalConfig, {});
     });
 
-    it("keeps unknown fields at every level", () => {
+    it("keeps unknown fields of the config and its plots", () => {
       const config = validConfig();
       config.futureOption = { preserved: true };
-      config.datasets.speakers.futureDatasetOption = 1;
       config.plotList[0].futurePlotOption = "x";
 
       const result = validatePlotsConfig(config);
       assert.deepEqual(result.futureOption, { preserved: true });
-      assert.equal(result.datasets.speakers.futureDatasetOption, 1);
       assert.equal(result.plotList[0].futurePlotOption, "x");
     });
 
@@ -121,7 +119,7 @@ describe("validatePlotsConfig", () => {
       const config = validConfig();
       config.datasets = [];
       // The plots' dataset names can't be checked either, so expect those too.
-      assert.match(problemsFor(config)[0], /'datasets' must be an object of named datasets/);
+      assert.match(problemsFor(config)[0], /'datasets' must be an object grouping the datasets/);
     });
 
     it("requires plotList to be an array", () => {
@@ -138,44 +136,57 @@ describe("validatePlotsConfig", () => {
   });
 
   describe("datasets", () => {
-    it("requires each dataset to be an object", () => {
+    it("accepts any of the groups, or none", () => {
       const config = validConfig();
-      config.datasets.speakers = "speakers.csv";
-      assertOneProblem(config, /datasets\["speakers"\] must be an object saying where the data comes from/);
+      config.plotList[0].dataset.name = "manual";
+      delete config.datasets.memory;
+      delete config.datasets.files;
+      assert.deepEqual(problemsFor(config), []);
+      assert.deepEqual(problemsFor({ datasets: {}, plotList: [] }), []);
     });
 
-    it("requires exactly one of table, path or values", () => {
+    it("rejects an unknown group", () => {
       const config = validConfig();
-      config.datasets.speakers = { table: "RepositoryObject", path: "x.csv" };
-      assertOneProblem(config, /datasets\["speakers"\] must have exactly one.*found table, path/);
-
-      config.datasets.speakers = {};
-      assertOneProblem(config, /found none/);
+      config.datasets.file = { extra: "extra.csv" };
+      assertOneProblem(config, /unknown group "file"; the groups are 'memory', 'files' and 'values'/);
     });
 
-    it("requires table to be a non-empty string", () => {
+    it("requires each group to be an object", () => {
       const config = validConfig();
-      config.datasets.speakers = { table: " " };
-      assertOneProblem(config, /\.table must be the name of a table/);
+      config.datasets.files = ["data/speakers-cleaned.csv"];
+      // The plots' dataset names can't be found then, so expect those too.
+      assert.match(problemsFor(config)[0], /datasets\.files must be an object mapping dataset names to paths/);
     });
 
-    it("requires path to name a .csv or .json file", () => {
+    it("requires each dataset name in one group only", () => {
       const config = validConfig();
-      config.datasets.cleaned = { path: "data/speakers.xlsx" };
-      assertOneProblem(config, /\.path must be a path to a \.csv or \.json file/);
+      config.datasets.files.speakers = "speakers.csv";
+      assertOneProblem(config, /dataset "speakers" is defined in more than one group/);
+    });
+
+    it("requires a memory dataset to give a non-empty name", () => {
+      const config = validConfig();
+      config.datasets.memory.speakers = " ";
+      assertOneProblem(config, /datasets\.memory\["speakers"\] must be the name the rows are passed in under/);
+    });
+
+    it("requires a files dataset to give a .csv or .json path", () => {
+      const config = validConfig();
+      config.datasets.files.cleaned = "data/speakers.xlsx";
+      assertOneProblem(config, /datasets\.files\["cleaned"\] must be a path to a \.csv or \.json file/);
     });
 
     it("accepts .CSV and .JSON in any case", () => {
       const config = validConfig();
-      config.datasets.cleaned = { path: "data/SPEAKERS.CSV" };
-      config.datasets.extra = { path: "extra.Json" };
+      config.datasets.files.cleaned = "data/SPEAKERS.CSV";
+      config.datasets.files.extra = "extra.Json";
       assert.deepEqual(problemsFor(config), []);
     });
 
-    it("requires values to be an array", () => {
+    it("requires a values dataset to be an array", () => {
       const config = validConfig();
-      config.datasets.manual = { values: { group: "A" } };
-      assertOneProblem(config, /\.values must be an array of rows/);
+      config.datasets.values.manual = { group: "A" };
+      assertOneProblem(config, /datasets\.values\["manual"\] must be an array of rows/);
     });
   });
 
@@ -301,7 +312,7 @@ describe("validatePlotsConfig", () => {
     const config = validConfig();
     config.plotList[0].id = "";
     config.plotList[1].dataset.name = "missing";
-    config.datasets.cleaned = { path: "x.txt" };
+    config.datasets.files.cleaned = "x.txt";
 
     assert.throws(() => validatePlotsConfig(config), (error) => {
       assert.equal(error.problems.length, 3);
