@@ -163,15 +163,6 @@ const vegaSpec = {
 };
 
 describe("renderSvg", () => {
-  let info;
-  before(() => {   // the bar builders report their stackBars choice
-    info = console.info;
-    console.info = () => {};
-  });
-  after(() => {
-    console.info = info;
-  });
-
   const specs = {
     barPlotCount: () => barPlotCount({ data: people, xVar: "language" }),
     barPlotPercent: () => barPlotPercent({ data: people, xVar: "language", colorVar: "name" }),
@@ -223,15 +214,6 @@ describe("renderSvg", () => {
 });
 
 describe("preparePlots", () => {
-  let info;
-  before(() => {   // the bar builders report their stackBars choice
-    info = console.info;
-    console.info = () => {};
-  });
-  after(() => {
-    console.info = info;
-  });
-
   const bar = (xVar) => ({ specRecipe: { plotFunction: "barPlotCount", args: { xVar } } });
 
   const config = {

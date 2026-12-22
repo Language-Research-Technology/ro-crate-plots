@@ -95,31 +95,31 @@ describe("column names with dots or brackets", () => {
   });
 });
 
-describe("stackBars message", () => {
-  // Runs fn while recording what is printed with console.info.
-  function infoMessages(fn) {
-    const original = console.info;
+describe("stackBars without colorVar", () => {
+  // Runs fn while recording anything printed with console.info or .warn.
+  function printed(fn) {
+    const { info, warn } = console;
     const messages = [];
     console.info = (message) => messages.push(message);
+    console.warn = (message) => messages.push(message);
     try {
       fn();
     } finally {
-      console.info = original;
+      console.info = info;
+      console.warn = warn;
     }
     return messages;
   }
 
-  it("isn't printed when stackBars wasn't given", () => {
+  it("is ignored without printing anything: the bars are side by side", () => {
     for (const builder of [barPlotCount, barPlotPercent]) {
-      assert.deepEqual(infoMessages(() => builder({ data: rows, xVar: "dataset" })), []);
-    }
-  });
-
-  it("says stackBars is ignored when it was given without colorVar", () => {
-    for (const builder of [barPlotCount, barPlotPercent]) {
-      const messages = infoMessages(
-        () => builder({ data: rows, xVar: "dataset", stackBars: "stack" }));
-      assert.match(messages[0], /ignoring stackBars as colorVar is not specified/);
+      let spec;
+      const messages = printed(() => {
+        spec = builder({ data: rows, xVar: "dataset", stackBars: "stack" });
+      });
+      assert.deepEqual(messages, []);
+      const encoding = spec.layer.find((layer) => layer.description === "_data_layer").encoding;
+      assert.equal(encoding.y.stack, builder === barPlotPercent ? false : undefined);
     }
   });
 
